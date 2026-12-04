@@ -18,6 +18,7 @@ const ABI = [
   "function getPart(bytes32 partId) view returns (tuple(string partNumber, string serialNumber, address manufacturer, address custodian, bytes32 certificateHash, string certificateCID, uint8 status, uint256 registeredAt))",
   "function pendingRecipient(bytes32 partId) view returns (address)",
   "function verifyCertificate(bytes32 partId, bytes32 candidateHash) view returns (bool)",
+  "error UnknownPart(bytes32 partId)",
 ];
 
 const STATUS = ["Registered", "Serviceable", "UnderRepair", "Retired"];
@@ -95,7 +96,7 @@ async function main() {
   try {
     part = await contract.getPart(partId);
   } catch (err) {
-    if (err.reason === "Unknown part") {
+    if (err.revert?.name === "UnknownPart") {
       fail(`no part is registered with part number "${partNumber}" and serial number "${serialNumber}".`);
     }
     throw err;

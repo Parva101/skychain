@@ -1,104 +1,229 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SkyChain demo viewer</title>
+  <title>SkyChain: Aircraft Parts Provenance</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top">
+  <header class="topbar">
     <div class="brand">
-      <p class="eyebrow">CSE 540 · Group 16 · Interim demo</p>
-      <h1>SkyChain</h1>
-      <p class="tagline">Aircraft parts provenance · replay of the Remix VM test</p>
+      <span class="logo" aria-hidden="true">✈</span>
+      <div>
+        <h1>SkyChain</h1>
+        <p>Blockchain-based aircraft parts provenance</p>
+      </div>
     </div>
-    <nav class="views" aria-label="Pages">
-      <button type="button" id="tab-status" aria-pressed="false">Project status</button>
-      <button type="button" id="tab-flow" aria-pressed="true">Tested flow</button>
-    </nav>
+    <div class="wallet">
+      <span id="networkPill" class="pill muted">Not connected</span>
+      <div id="accountBox" class="account hidden">
+        <span id="accountLabel" class="mono"></span>
+        <span id="roleChips" class="chips"></span>
+      </div>
+      <button id="connectBtn" class="primary">Connect MetaMask</button>
+    </div>
   </header>
 
-  <p class="banner" id="banner">
-    Replay of the completed Remix test. No transaction is sent, and Polygon Amoy is not connected.
-  </p>
+  <div id="banner" class="banner hidden" role="alert"></div>
 
-  <main id="view-status" hidden>
-    <section class="status-grid">
-      <article class="card">
-        <h2>Implemented</h2>
-        <ul id="done-list"></ul>
-      </article>
-      <article class="card">
-        <h2>In progress</h2>
-        <ul id="progress-list"></ul>
-      </article>
-      <article class="card">
-        <h2>Remaining</h2>
-        <ul id="remaining-list"></ul>
-      </article>
-    </section>
-    <section class="card gas-card">
-      <h2>Gas per operation <span>Remix VM</span></h2>
-      <table id="gas-table">
-        <thead>
-          <tr><th>Operation</th><th>Caller</th><th>Gas used</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <p class="note" id="gas-note"></p>
-    </section>
-  </main>
+  <nav class="tabs" role="tablist">
+    <button data-tab="parts" class="tab active" role="tab">Parts</button>
+    <button data-tab="register" class="tab" role="tab">Register</button>
+    <button data-tab="cert" class="tab" role="tab">Certificates</button>
+    <button data-tab="admin" class="tab" role="tab">Admin</button>
+    <button data-tab="settings" class="tab" role="tab">IPFS settings</button>
+  </nav>
 
-  <main id="view-flow">
-    <div class="flow-layout">
-      <section class="card steps-card">
-        <h2>Calls in the test</h2>
-        <ol id="step-list"></ol>
-        <div class="step-nav">
-          <button type="button" id="prev">Back</button>
-          <button type="button" id="next">Next</button>
+  <main>
+    <!-- PARTS -->
+    <section id="tab-parts" class="tabpane active">
+      <div class="card">
+        <h2>Look up a part</h2>
+        <p class="hint">Anyone can read the ledger, no wallet needed. Enter the part number and serial number.</p>
+        <div class="row">
+          <label>Part number<input id="lookupPN" placeholder="PN-7421" autocomplete="off"></label>
+          <label>Serial number<input id="lookupSN" placeholder="SN-0001" autocomplete="off"></label>
+          <button id="lookupBtn" class="primary">Look up</button>
         </div>
-      </section>
+      </div>
 
-      <section class="record-col">
-        <article class="card">
-          <div class="record-head">
-            <h2>Part record</h2>
-            <p id="step-count"></p>
+      <div id="partDetail" class="card hidden">
+        <div class="card-head">
+          <h2>Part record</h2>
+          <span id="detailStatus" class="badge"></span>
+        </div>
+        <dl id="detailFields" class="fields"></dl>
+
+        <div id="actionsBox">
+          <h3>Actions for your wallet</h3>
+          <p id="actionsNote" class="hint"></p>
+          <div class="actions">
+            <div id="actStatus" class="action hidden">
+              <label>New status
+                <select id="statusSelect">
+                  <option value="1">Serviceable</option>
+                  <option value="2">UnderRepair</option>
+                  <option value="3">Retired (final)</option>
+                </select>
+              </label>
+              <button id="statusBtn">Update status</button>
+            </div>
+            <div id="actTransfer" class="action hidden">
+              <label>Recipient wallet<input id="recipientInput" class="mono" placeholder="0x…" autocomplete="off"></label>
+              <button id="transferBtn">Start transfer</button>
+            </div>
+            <div id="actCancel" class="action hidden">
+              <span class="hint">A transfer is waiting for the recipient.</span>
+              <button id="cancelBtn">Cancel transfer</button>
+            </div>
+            <div id="actAccept" class="action hidden">
+              <span class="hint">You are the named recipient.</span>
+              <button id="acceptBtn" class="primary">Accept custody</button>
+            </div>
+            <div id="actCert" class="action">
+              <span class="hint">Record or check this part's release certificate.</span>
+              <button id="toCertBtn">Open Certificates tab</button>
+            </div>
           </div>
-          <dl id="part-fields"></dl>
-        </article>
-        <article class="card outcome" id="outcome">
-          <p class="who" id="outcome-who"></p>
-          <p class="call" id="outcome-call"></p>
-          <p class="result" id="outcome-result"></p>
-          <p class="gas-line" id="outcome-gas"></p>
-        </article>
-        <section class="card verify">
-      <div class="verify-head">
-        <h2>Certificate check</h2>
+        </div>
+
+        <h3>History <span class="hint">(rebuilt from on-chain events)</span></h3>
+        <ol id="history" class="timeline"></ol>
       </div>
-      <div class="verify-actions">
-        <button type="button" id="hash-original">Hash original file</button>
-        <button type="button" id="hash-tampered">Hash tampered file</button>
-        <label class="file-btn">
-          Choose a file
-          <input type="file" id="hash-file" accept=".txt,text/plain">
-        </label>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>All registered parts</h2>
+          <button id="refreshParts">Refresh</button>
+        </div>
+        <div class="tablewrap">
+          <table id="partsTable">
+            <thead><tr><th>Part number</th><th>Serial</th><th>Status</th><th>Custodian</th><th>Certificate</th><th>Transfer</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="partsEmpty" class="hint hidden">No parts registered yet.</p>
       </div>
-      <div id="verify-result" class="verify-result idle">
-        <p>Hash either sample, or choose a file, to compare it with the recorded certificate.</p>
+    </section>
+
+    <!-- REGISTER -->
+    <section id="tab-register" class="tabpane">
+      <div class="card">
+        <h2>Register a part</h2>
+        <p class="hint">Manufacturer role only. The wallet you use becomes the manufacturer and the first custodian.</p>
+        <div class="row">
+          <label>Part number<input id="regPN" placeholder="PN-7421" maxlength="64" autocomplete="off"></label>
+          <label>Serial number<input id="regSN" placeholder="SN-0001" maxlength="64" autocomplete="off"></label>
+          <button id="registerBtn" class="primary">Register part</button>
+        </div>
+        <p id="registerResult" class="result hidden"></p>
       </div>
-        </section>
-      </section>
-    </div>
+    </section>
+
+    <!-- CERTIFICATES -->
+    <section id="tab-cert" class="tabpane">
+      <div class="card">
+        <h2>Which part?</h2>
+        <div class="row">
+          <label>Part number<input id="certPN" placeholder="PN-7421" autocomplete="off"></label>
+          <label>Serial number<input id="certSN" placeholder="SN-0001" autocomplete="off"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Verify a certificate</h2>
+        <p class="hint">Hash a certificate file in your browser (SHA-256) and compare it with the hash stored on-chain. Anyone can do this.</p>
+        <div class="row">
+          <label>Certificate file<input type="file" id="verifyFile"></label>
+          <button id="verifyBtn" class="primary">Verify file</button>
+        </div>
+        <div class="row small">
+          <span class="hint">Demo files:</span>
+          <button id="sampleOriginal">Load original sample</button>
+          <button id="sampleTampered">Load tampered sample</button>
+          <button id="verifyIpfsBtn">Fetch from IPFS using the on-chain CID, then verify</button>
+        </div>
+        <div id="verifyResult" class="verdict hidden"></div>
+      </div>
+
+      <div class="card">
+        <h2>Record a certificate</h2>
+        <p class="hint">Issuer role only. The file is hashed here, uploaded to IPFS (see IPFS settings), and its hash and CID are written on-chain.</p>
+        <div class="row">
+          <label>Certificate file<input type="file" id="recordFile"></label>
+          <button id="recordBtn" class="primary">Upload and record</button>
+        </div>
+        <ol id="recordSteps" class="steps hidden"></ol>
+      </div>
+    </section>
+
+    <!--  ADMIN -->
+    <section id="tab-admin" class="tabpane">
+      <div class="card">
+        <h2>Grant or revoke a role</h2>
+        <p class="hint">Consortium admin only.</p>
+        <div class="row">
+          <label>Role
+            <select id="roleSelect">
+              <option value="MANUFACTURER_ROLE">Manufacturer</option>
+              <option value="ISSUER_ROLE">Certificate issuer</option>
+              <option value="REPAIR_STATION_ROLE">Repair station</option>
+              <option value="DEFAULT_ADMIN_ROLE">Admin</option>
+            </select>
+          </label>
+          <label>Wallet address<input id="roleAddress" class="mono" placeholder="0x…" autocomplete="off"></label>
+          <button id="grantBtn" class="primary">Grant</button>
+          <button id="revokeBtn">Revoke</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Current role holders</h2><button id="refreshRoles">Refresh</button></div>
+        <div class="tablewrap">
+          <table id="rolesTable">
+            <thead><tr><th>Role</th><th>Wallet</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="tabpane">
+      <div class="card">
+        <h2>Certificate storage (IPFS)</h2>
+        <p class="hint">Certificate files are stored off-chain. Only the SHA-256 hash and the IPFS CID go on-chain.</p>
+        <div class="row">
+          <label>Mode
+            <select id="ipfsMode">
+              <option value="mock">Mock (no upload, demo only)</option>
+              <option value="pinata">Pinata (real IPFS upload)</option>
+            </select>
+          </label>
+          <label>Read gateway<input id="ipfsGateway" class="mono" placeholder="https://ipfs.io/ipfs/" autocomplete="off"></label>
+        </div>
+        <div id="pinataBox" class="row hidden">
+          <label class="grow">Pinata JWT<input id="pinataJwt" type="password" class="mono" placeholder="eyJ…" autocomplete="off"></label>
+        </div>
+        <p id="pinataWarn" class="hint hidden">The JWT is kept only in this browser tab (sessionStorage). Use a throw-away API key with upload permission only, never a key that can do anything else.</p>
+        <button id="saveIpfs" class="primary">Save</button>
+        <p class="hint">Mock mode does not publish anything. It labels the CID <span class="mono">MOCK-…</span> and keeps the file in this browser so the round trip can still be demonstrated.</p>
+      </div>
+      <div class="card">
+        <h2>Contract</h2>
+        <dl id="contractInfo" class="fields"></dl>
+      </div>
+    </section>
   </main>
 
   <footer>
-    <p>A recorded status is a participant’s claim. It is not proof of FAA approval or of the part’s physical condition.</p>
+    A recorded status is a participant's claim. It is not proof of FAA approval or of the physical condition of a part.
   </footer>
 
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="vendor/ethers.umd.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

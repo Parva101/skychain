@@ -2,10 +2,17 @@ node_modules/
 artifacts/
 cache/
 coverage/
+coverage.json
+typechain-types/
+gas-report.txt
 .env
 .env.*
+!.env.example
 *.log
-# Keep the source assignment and team documents local.
+
+deployments/localhost.json
+deployments/hardhat.json
+
 /*.pdf
 /smart_contract.txt
 /submission.txt

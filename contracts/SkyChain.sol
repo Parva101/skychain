@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: UNLICENSED
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
@@ -9,24 +9,25 @@ contract SkyChain is AccessControl, ISkyChain {
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
     bytes32 public constant REPAIR_STATION_ROLE = keccak256("REPAIR_STATION_ROLE");
 
+    uint256 public constant MAX_IDENTIFIER_LENGTH = 64;
+
     mapping(bytes32 => Part) private parts;
+
     mapping(bytes32 => address) public override pendingRecipient;
 
     constructor(address admin) {
-        require(admin != address(0), "Zero admin");
+        if (admin == address(0)) revert ZeroAdmin();
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
-    }
-
-    function getPartId(string calldata partNumber, string calldata serialNumber) public pure override returns (bytes32) {
-        return keccak256(abi.encode(partNumber, serialNumber));
     }
 
     function registerPart(string calldata partNumber, string calldata serialNumber)
         external override onlyRole(MANUFACTURER_ROLE) returns (bytes32 partId)
     {
-        require(bytes(partNumber).length > 0 && bytes(serialNumber).length > 0, "Empty identifier");
+        _validateIdentifier(partNumber);
+        _validateIdentifier(serialNumber);
         partId = getPartId(partNumber, serialNumber);
-        require(parts[partId].manufacturer == address(0), "Part already registered");
+        if (parts[partId].manufacturer != address(0)) revert PartAlreadyRegistered(partId);
+
         parts[partId] = Part({
             partNumber: partNumber,
             serialNumber: serialNumber,
@@ -44,9 +45,10 @@ contract SkyChain is AccessControl, ISkyChain {
         external override onlyRole(ISSUER_ROLE)
     {
         Part storage part = _existingPart(partId);
-        require(part.status != PartStatus.Retired, "Part retired");
-        require(certificateHash != bytes32(0), "Empty certificate hash");
-        require(bytes(certificateCID).length > 0, "Empty certificate CID");
+        if (part.status == PartStatus.Retired) revert PartRetired(partId);
+        if (certificateHash == bytes32(0)) revert EmptyCertificateHash();
+        if (bytes(certificateCID).length == 0) revert EmptyCertificateCID();
+
         _clearTransfer(partId);
         part.certificateHash = certificateHash;
         part.certificateCID = certificateCID;
@@ -55,9 +57,12 @@ contract SkyChain is AccessControl, ISkyChain {
 
     function updateStatus(bytes32 partId, PartStatus newStatus) external override onlyRole(REPAIR_STATION_ROLE) {
         Part storage part = _existingPart(partId);
-        require(msg.sender == part.custodian, "Not current custodian");
-        require(part.status != PartStatus.Retired, "Part retired");
-        require(newStatus != PartStatus.Registered && newStatus != part.status, "Invalid status change");
+        if (msg.sender != part.custodian) revert NotCurrentCustodian(partId, msg.sender);
+        if (part.status == PartStatus.Retired) revert PartRetired(partId);
+        if (newStatus == PartStatus.Registered || newStatus == part.status) {
+            revert InvalidStatusChange(part.status, newStatus);
+        }
+
         PartStatus previousStatus = part.status;
         _clearTransfer(partId);
         part.status = newStatus;
@@ -66,18 +71,20 @@ contract SkyChain is AccessControl, ISkyChain {
 
     function initiateTransfer(bytes32 partId, address recipient) external override {
         Part storage part = _existingPart(partId);
-        require(msg.sender == part.custodian, "Not current custodian");
-        require(part.status != PartStatus.Retired, "Part retired");
-        require(recipient != address(0) && recipient != msg.sender, "Invalid recipient");
-        require(pendingRecipient[partId] == address(0), "Transfer already pending");
+        if (msg.sender != part.custodian) revert NotCurrentCustodian(partId, msg.sender);
+        if (part.status == PartStatus.Retired) revert PartRetired(partId);
+        if (recipient == address(0) || recipient == msg.sender) revert InvalidRecipient(recipient);
+        if (pendingRecipient[partId] != address(0)) revert TransferAlreadyPending(partId);
+
         pendingRecipient[partId] = recipient;
         emit TransferStarted(partId, msg.sender, recipient);
     }
 
     function acceptTransfer(bytes32 partId) external override {
         Part storage part = _existingPart(partId);
-        require(msg.sender == pendingRecipient[partId], "Not pending recipient");
-        require(part.status != PartStatus.Retired, "Part retired");
+        if (msg.sender != pendingRecipient[partId]) revert NotPendingRecipient(partId, msg.sender);
+        if (part.status == PartStatus.Retired) revert PartRetired(partId);
+
         address previousCustodian = part.custodian;
         delete pendingRecipient[partId];
         part.custodian = msg.sender;
@@ -86,13 +93,21 @@ contract SkyChain is AccessControl, ISkyChain {
 
     function cancelTransfer(bytes32 partId) external override {
         Part storage part = _existingPart(partId);
-        require(msg.sender == part.custodian, "Not current custodian");
-        require(pendingRecipient[partId] != address(0), "No pending transfer");
+        if (msg.sender != part.custodian) revert NotCurrentCustodian(partId, msg.sender);
+        if (pendingRecipient[partId] == address(0)) revert NoPendingTransfer(partId);
         _clearTransfer(partId);
+    }
+
+    function getPartId(string calldata partNumber, string calldata serialNumber) public pure override returns (bytes32) {
+        return keccak256(abi.encode(partNumber, serialNumber));
     }
 
     function getPart(bytes32 partId) external view override returns (Part memory) {
         return _existingPart(partId);
+    }
+
+    function partExists(bytes32 partId) external view override returns (bool) {
+        return parts[partId].manufacturer != address(0);
     }
 
     function verifyCertificate(bytes32 partId, bytes32 candidateHash) external view override returns (bool) {
@@ -100,9 +115,15 @@ contract SkyChain is AccessControl, ISkyChain {
         return candidateHash != bytes32(0) && part.certificateHash == candidateHash;
     }
 
+    function _validateIdentifier(string calldata value) private pure {
+        uint256 length = bytes(value).length;
+        if (length == 0) revert EmptyIdentifier();
+        if (length > MAX_IDENTIFIER_LENGTH) revert IdentifierTooLong(length, MAX_IDENTIFIER_LENGTH);
+    }
+
     function _existingPart(bytes32 partId) private view returns (Part storage part) {
         part = parts[partId];
-        require(part.manufacturer != address(0), "Unknown part");
+        if (part.manufacturer == address(0)) revert UnknownPart(partId);
     }
 
     function _clearTransfer(bytes32 partId) private {

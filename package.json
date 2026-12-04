@@ -1,0 +1,28 @@
+{
+  "name": "skychain",
+  "version": "1.0.0",
+  "description": "SkyChain: blockchain-based aircraft parts provenance system (CSE 540, Group 16)",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "test:gas": "cross-env REPORT_GAS=true hardhat test",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:amoy": "hardhat run scripts/deploy.js --network amoy",
+    "serve": "node scripts/serve.js",
+    "coverage": "hardhat coverage",
+    "gas": "hardhat run scripts/measure-gas.js",
+    "gas:amoy": "hardhat run scripts/measure-gas.js --network amoy",
+    "hash": "node scripts/skychain-tools.js hash"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.0",
+    "cross-env": "^7.0.3",
+    "hardhat": "^2.26.0"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0",
+    "dotenv": "^16.4.5"
+  }
+}

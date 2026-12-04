@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: UNLICENSED
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
 interface ISkyChain {
@@ -22,6 +22,21 @@ interface ISkyChain {
     event TransferAccepted(bytes32 indexed partId, address indexed from, address indexed to);
     event TransferCancelled(bytes32 indexed partId, address indexed recipient);
 
+    error ZeroAdmin();
+    error EmptyIdentifier();
+    error IdentifierTooLong(uint256 length, uint256 maxLength);
+    error PartAlreadyRegistered(bytes32 partId);
+    error UnknownPart(bytes32 partId);
+    error PartRetired(bytes32 partId);
+    error NotCurrentCustodian(bytes32 partId, address caller);
+    error NotPendingRecipient(bytes32 partId, address caller);
+    error InvalidRecipient(address recipient);
+    error TransferAlreadyPending(bytes32 partId);
+    error NoPendingTransfer(bytes32 partId);
+    error EmptyCertificateHash();
+    error EmptyCertificateCID();
+    error InvalidStatusChange(PartStatus current, PartStatus requested);
+
     function getPartId(string calldata partNumber, string calldata serialNumber) external pure returns (bytes32);
 
     function registerPart(string calldata partNumber, string calldata serialNumber) external returns (bytes32 partId);
@@ -37,6 +52,8 @@ interface ISkyChain {
     function cancelTransfer(bytes32 partId) external;
 
     function getPart(bytes32 partId) external view returns (Part memory);
+
+    function partExists(bytes32 partId) external view returns (bool);
 
     function pendingRecipient(bytes32 partId) external view returns (address);
 
