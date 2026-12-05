@@ -1,11 +1,14 @@
+// usage: npm run deploy:local / npm run deploy:amoy
 const fs = require("fs");
 const path = require("path");
 const hre = require("hardhat");
 
 const ROOT = path.join(__dirname, "..");
 
+// display names 
 const LOCAL_LABELS = ["Admin", "Manufacturer", "Certificate issuer", "Repair station", "Airline (recipient)"];
 
+// deploys the contract, grants initial roles and writes the files the app reads
 async function main() {
   const { ethers, network } = hre;
   const signers = await ethers.getSigners();
@@ -21,7 +24,7 @@ async function main() {
   const receipt = await skychain.deploymentTransaction().wait();
   console.log(`SkyChain deployed at ${address} (block ${receipt.blockNumber}, gas ${receipt.gasUsed})`);
 
-  // roles 
+  // grant roles
   const roleTargets = isLocal
     ? { MANUFACTURER_ROLE: signers[1]?.address, ISSUER_ROLE: signers[2]?.address, REPAIR_STATION_ROLE: signers[3]?.address }
     : {
@@ -40,7 +43,8 @@ async function main() {
     console.log(`  granted ${roleName} -> ${account}`);
   }
 
-  //outputss
+  // save the deployment record 
+  // generate the frontend configuration
   const chainId = Number((await ethers.provider.getNetwork()).chainId);
   const labels = {};
   if (isLocal) signers.slice(0, LOCAL_LABELS.length).forEach((s, i) => (labels[s.address.toLowerCase()] = LOCAL_LABELS[i]));

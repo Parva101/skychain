@@ -1,3 +1,4 @@
+// skychain web app this connects the MetaMask to the SkyChain contract through ethers.js.
 "use strict";
 (() => {
   const { ethers } = window;
@@ -218,6 +219,7 @@
     return blockTimes.get(n);
   }
 
+  //  wallet,  network
   async function connect() {
     if (!window.ethereum) {
       toast("MetaMask was not found in this browser. Install the extension and reload.", "err");
@@ -338,6 +340,7 @@
     }
   }
 
+  // shared path for every transaction
   async function send(label, fn) {
     if (state.busy) return null;
     if (!state.account) { toast("Connect MetaMask first.", "err"); return null; }
@@ -368,6 +371,7 @@
     if (state.part) await showPart(state.part.id, { quiet: true });
   }
 
+  // the list of parts, theur details and history
   function statusBadge(status) {
     return el("span", { class: `badge s${status}`, text: STATUS[status] });
   }
@@ -564,6 +568,7 @@
     await afterWrite();
   }
 
+  // IPFS storage
   function ipfsSettings() {
     return {
       mode: localStorage.getItem("sc_ipfs_mode") || "mock",
@@ -610,6 +615,7 @@
     return new Uint8Array(await res.arrayBuffer());
   }
 
+  // certificate verification and recording 
   function certPart() {
     const pn = $("certPN").value.trim();
     const sn = $("certSN").value.trim();
@@ -715,6 +721,7 @@
     }
   }
 
+  // role administration
   async function doRole(grant) {
     const role = $("roleSelect").value;
     const addr = $("roleAddress").value.trim();
@@ -752,6 +759,7 @@
     }
   }
 
+  // settings, startup 
   function loadSettingsUI() {
     const s = ipfsSettings();
     $("ipfsMode").value = s.mode;
